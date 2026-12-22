@@ -44,7 +44,9 @@ h2{font-size:1.1rem;margin:24px 0 10px}
     <button id="export">Back up progress</button>
     <button id="import">Restore backup</button>
     <input type="file" id="file" accept=".json" hidden>
+    <button id="sync">GitHub sync</button>
   </div>
+  <p class="muted" id="syncStatus"></p>
 </section>
 
 <section id="study" hidden>
@@ -57,6 +59,7 @@ h2{font-size:1.1rem;margin:24px 0 10px}
 </main>
 
 <script src="cards.js"></script>
+<script src="gh-sync.js"></script>
 <script>
 const DAILY_GOAL = 30; // a target, not a limit
 const GAPS = [0, 1, 3, 7, 14, 30, 60]; // days until a card returns, by level
@@ -75,7 +78,31 @@ const day = (offset = 0) => {
 
 let state = { seen: {}, streak: 0, last: null, today: null, count: 0 };
 try { state = { ...state, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+const save = () => { store(); gh.schedule(); };
+
+// Keeps the most recent answer for every card from either copy.
+function mergeProgress(local, remote) {
+  if (!remote) return { data: local };
+  const seen = { ...remote.seen };
+  for (const [q, v] of Object.entries(local.seen)) {
+    const r = seen[q];
+    if (!r || (v.at || 0) > (r.at || 0) || ((v.at || 0) === (r.at || 0) && v.due >= r.due)) seen[q] = v;
+  }
+  const newer = (a, b, key) => (a[key] || "") >= (b[key] || "") ? a : b;
+  const s = newer(local, remote, "last"), t = newer(local, remote, "today");
+  return { data: { seen,
+    streak: local.last === remote.last ? Math.max(local.streak, remote.streak) : s.streak,
+    last: s.last, today: t.today,
+    count: local.today === remote.today ? Math.max(local.count, remote.count) : t.count } };
+}
+const gh = GhSync({
+  file: "flashcards.json",
+  get: () => state,
+  set: data => { state = data; store(); if ($("study").hidden) home(); },
+  merge: mergeProgress,
+  onStatus: s => $("syncStatus").textContent = s,
+});
 
 let queue = [], practice = false, graded = new Set();
 
@@ -172,7 +199,7 @@ function grade(ok) {
     state.count++;
     if (!practice) {
       const level = ok ? Math.min((state.seen[card.q]?.level || 0) + 1, GAPS.length - 1) : 0;
-      state.seen[card.q] = { level, due: day(ok ? GAPS[level] : 1) };
+      state.seen[card.q] = { level, due: day(ok ? GAPS[level] : 1), at: Date.now() };
     }
     if (state.last !== day()) {
       state.streak = state.last === day(-1) ? state.streak + 1 : 1;
@@ -212,7 +239,10 @@ document.addEventListener("keydown", e => {
   }
 });
 
+$("sync").onclick = gh.connect;
+$("syncStatus").textContent = gh.status();
 home();
+gh.sync();
 </script>
 </body>
 </html>

@@ -21,11 +21,26 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#06121f
 #options button:disabled{cursor:default;color:var(--text)}
 #options .right{background:#14532d;border-color:#22c55e}
 #options .wrong{background:#5f1d1d;border-color:#ef4444}
-#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+#tiles,.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px}
 .tile:hover{border-color:var(--accent)}
 h2{font-size:1.1rem;margin:24px 0 10px}
 #daily{flex:1}
+input[type=text]{width:100%;font:16px/1.4 ui-monospace,Consolas,monospace;color:var(--text);background:#0a0d11;border:1px solid #333c4a;border-radius:8px;padding:12px}
+input[type=text]:focus{outline:2px solid var(--accent)}
+pre{font:15px/1.5 ui-monospace,Consolas,monospace;background:#0a0d11;border-radius:8px;padding:12px;margin:14px 0 0;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+#options.typed{display:block}
+.hint{border-left:3px solid var(--accent);padding:4px 12px;margin:10px 0}
+.good{border-color:#22c55e}.bad{border-color:#ef4444}
+.panel{background:var(--card);border-radius:14px;padding:22px 18px;margin:12px 0;text-align:center;font-size:1.1rem}
+.big{font-size:1.8rem;font-weight:700}
+#gameQuit{margin-top:16px}
+.cols{display:grid;grid-template-columns:2fr 3fr;gap:10px}
+.cols>div,.opts{display:grid;gap:8px;align-content:start}
+.cols>div{grid-auto-rows:minmax(56px,auto)}
+#game .sel{border-color:var(--accent);background:#1d3550}
+#game .right{background:#14532d;border-color:#22c55e;color:var(--text)}
+#game .wrong{background:#5f1d1d;border-color:#ef4444}
 [hidden]{display:none!important}
 #nextBtn{flex:1}
 </style>
@@ -36,10 +51,12 @@ h2{font-size:1.1rem;margin:24px 0 10px}
 <div class="muted" id="stats"></div>
 
 <section id="home">
-  <div class="row"><button class="primary" id="daily">Start today's mix</button></div>
+  <div class="row"><button class="primary" id="daily">Start today's mix</button><button id="cmds">Type commands only</button></div>
   <p class="muted" id="msg"></p>
   <h2>Categories</h2>
   <div id="tiles"></div>
+  <h2>Minigames</h2>
+  <div id="games" class="tilegrid"></div>
   <div class="row">
     <button id="export">Back up progress</button>
     <button id="import">Restore backup</button>
@@ -56,10 +73,18 @@ h2{font-size:1.1rem;margin:24px 0 10px}
   <div class="row"><button class="primary" id="nextBtn" hidden>Next (Enter)</button></div>
   <button id="quit">Back</button>
 </section>
+
+<section id="game" hidden>
+  <p id="gameInfo"></p>
+  <div id="gameBody"></div>
+  <button id="gameQuit">Back</button>
+</section>
 </main>
 
 <script src="cards.js"></script>
+<script src="commands.js"></script>
 <script src="gh-sync.js"></script>
+<script src="games.js"></script>
 <script>
 const DAILY_GOAL = 30; // a target, not a limit
 const GAPS = [0, 1, 3, 7, 14, 30, 60]; // days until a card returns, by level
@@ -69,14 +94,38 @@ const $ = id => document.getElementById(id);
 const cards = Object.entries(DECK).flatMap(([topic, text]) =>
   text.trim().split("\n").map(l => l.split("|").map(x => x.trim()))
     .filter(p => p.length > 2)
-    .map(([q, a, ...wrong]) => ({ topic, q, a, wrong })));
+    .map(([q, a, ...wrong]) => ({ topic, q, a, wrong })))
+  .concat(Object.entries(COMMANDS).flatMap(([topic, list]) =>
+    list.map(([q, tpl, accept, hint]) => ({ topic, q, tpl, accept, hint, typed: true }))));
+
+// ---- Checking typed answers ----
+const ANYCASE = /Windows|Active Directory|PowerShell|SQL|Network/;
+const fill = (c, a) => c.tpl ? c.tpl.replace("____", () => a) : a;
+const solution = c => fill(c, c.accept[0]);
+// Phones swap in curly quotes and long dashes, so undo that. Spacing and quote style don't matter.
+const tidy = t => t.replace(/[\u2018\u2019\u201C\u201D"]/g, "'").replace(/\u2014/g, "--").replace(/\u2013/g, "-")
+  .replace(/\s+/g, " ").trim().replace(/^sudo /, "").replace(/;$/, "");
+const matches = (c, typed, fold) => c.accept.some(a => [a, fill(c, a)].some(x =>
+  fold ? tidy(x).toLowerCase() === tidy(typed).toLowerCase() : tidy(x) === tidy(typed)));
+const check = (c, typed) => matches(c, typed, ANYCASE.test(c.topic));
+function nearMiss(c, typed) {
+  if (matches(c, typed, true)) return "So close. Check your capitals, Linux cares.";
+  const first = t => tidy(t).toLowerCase().split(" ")[0];
+  if (c.accept.some(a => a.includes(" ") && first(a) === first(typed))) return "Right start. Check the rest.";
+  return "Not quite.";
+}
+// "ipconfig /flushdns" becomes "i_______ /f_______"
+const mask = a => {
+  const m = a.replace(/[A-Za-z0-9]+/g, w => w.length < 2 ? "_" : w[0] + "_".repeat(w.length - 1));
+  return m !== a ? m : a.length > 1 ? `${a.length} characters, all symbols, starting with ${a[0]}` : "one symbol, Shift+8 on a keyboard"; // symbols only
+};
 
 const day = (offset = 0) => {
   const d = new Date(); d.setDate(d.getDate() + offset);
   return d.toLocaleDateString("en-CA");
 };
 
-let state = { seen: {}, streak: 0, last: null, today: null, count: 0 };
+let state = { seen: {}, streak: 0, last: null, today: null, count: 0, best: {} };
 try { state = { ...state, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 const save = () => { store(); gh.schedule(); };
@@ -94,12 +143,13 @@ function mergeProgress(local, remote) {
   return { data: { seen,
     streak: local.last === remote.last ? Math.max(local.streak, remote.streak) : s.streak,
     last: s.last, today: t.today,
-    count: local.today === remote.today ? Math.max(local.count, remote.count) : t.count } };
+    count: local.today === remote.today ? Math.max(local.count, remote.count) : t.count,
+    best: Games.mergeBest(local.best, remote.best) } };
 }
 const gh = GhSync({
   file: "flashcards.json",
   get: () => state,
-  set: data => { state = data; store(); if ($("study").hidden) home(); },
+  set: data => { state = data; store(); if (!$("home").hidden) home(); },
   merge: mergeProgress,
   onStatus: s => $("syncStatus").textContent = s,
 });
@@ -115,8 +165,9 @@ const shuffle = a => {
 };
 const groupOf = c => c.topic.split(":")[0];
 const groups = [...new Set(cards.map(groupOf))];
+const TYPED = "*typed"; // special category: every typed command
 let current = ""; // "" means all categories
-const pool = () => cards.filter(c => !current || groupOf(c) === current);
+const pool = () => cards.filter(c => !current || (current === TYPED ? c.typed : groupOf(c) === current));
 
 // Everything due, then everything not seen yet. No daily cap.
 function todays() {
@@ -129,11 +180,13 @@ const doneToday = () => state.today === day() ? state.count : 0;
 const goalText = () => `Today: ${doneToday()}/${DAILY_GOAL}${doneToday() >= DAILY_GOAL ? " ✓ goal hit" : ""}`;
 
 function home() {
-  $("study").hidden = true; $("home").hidden = false;
+  Games.stop();
+  $("study").hidden = $("game").hidden = true; $("home").hidden = false;
   const alive = state.last === day() || state.last === day(-1);
   const learned = cards.filter(c => (state.seen[c.q]?.level || 0) >= 3).length;
   $("stats").textContent = `${goalText()} · Streak: ${alive ? state.streak : 0} days · ${learned}/${cards.length} cards sticking`;
   $("tiles").replaceChildren(...groups.map(tile));
+  $("games").replaceChildren(...Games.tiles());
   current = "";
   const n = todays().length;
   $("msg").textContent = n ? `${n} cards due or new. Do as many as you like.` : "Nothing due. Start again to practise everything.";
@@ -169,6 +222,10 @@ function next() {
   $("left").textContent = `${queue[0].topic} · ${queue.length} left · ${goalText()}`;
   $("question").textContent = queue[0].q;
   const card = queue[0];
+  hinted = false;
+  $("options").className = card.typed ? "typed" : "";
+  $("nextBtn").hidden = true;
+  if (card.typed) return askTyped(card);
   $("options").replaceChildren(...shuffle([card.a, ...card.wrong]).map((text, i) => {
     const btn = document.createElement("button");
     btn.textContent = `${i + 1}. ${text}`;
@@ -176,10 +233,50 @@ function next() {
     btn.onclick = () => choose(btn);
     return btn;
   }));
-  $("nextBtn").hidden = true;
 }
 
-let lastOk = false;
+let lastOk = false, hinted = false;
+
+// Three tries: a clue after the first miss, the letter pattern after the second, the answer after the third.
+function askTyped(card) {
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  if (card.tpl) $("question").append(make("pre", { textContent: card.tpl }));
+  const input = make("input", { type: "text", autocomplete: "off", spellcheck: false, placeholder: card.tpl ? "Fill in the ____" : "Type the command" });
+  input.setAttribute("autocapitalize", "off"); input.setAttribute("autocorrect", "off"); input.setAttribute("aria-label", "Your answer");
+  const tries = make("p", { className: "muted", textContent: "3 tries" });
+  const log = make("div", {}); log.setAttribute("aria-live", "polite");
+  const say = (text, cls = "") => log.append(make("div", { className: "hint " + cls, textContent: text }));
+  const form = make("form", {}), row = make("div", { className: "row" });
+  row.append(make("button", { className: "primary", textContent: "Check" }),
+    make("button", { type: "button", textContent: "Hint (uses a try)", onclick: () => miss("") }));
+  form.append(input, row);
+  let used = 0;
+  const end = ok => {
+    lastOk = ok; hinted = used > 0;
+    input.disabled = true; row.remove(); tries.remove();
+    log.append(make("pre", { textContent: solution(card) }));
+    $("nextBtn").hidden = false; $("nextBtn").focus();
+  };
+  const miss = why => {
+    used++;
+    if (why) why += " ";
+    if (used === 1) say(`${why}Hint: ${card.hint}`);
+    else if (used === 2) say(`${why}Bigger hint: ${mask(card.accept[0])}`);
+    else { say("Out of tries. The answer is:", "bad"); return end(false); }
+    tries.textContent = `${3 - used} ${used === 2 ? "try" : "tries"} left`;
+    input.focus(); input.select();
+  };
+  form.onsubmit = e => {
+    e.preventDefault();
+    if (!input.value.trim() || input.disabled) return;
+    if (!check(card, input.value)) return miss(nearMiss(card, input.value));
+    say(used ? "Got it. You'll see this one again tomorrow." : "Correct, first try!", "good");
+    end(true);
+  };
+  $("options").replaceChildren(form, tries, log);
+  input.focus();
+}
+
 function choose(picked) {
   lastOk = !!picked.dataset.right;
   [...$("options").children].forEach(b => {
@@ -198,8 +295,10 @@ function grade(ok) {
     if (state.today !== day()) { state.today = day(); state.count = 0; }
     state.count++;
     if (!practice) {
-      const level = ok ? Math.min((state.seen[card.q]?.level || 0) + 1, GAPS.length - 1) : 0;
-      state.seen[card.q] = { level, due: day(ok ? GAPS[level] : 1), at: Date.now() };
+      // Needing a hint keeps the card at its level and brings it back tomorrow.
+      const was = state.seen[card.q]?.level || 0;
+      const level = !ok ? 0 : hinted ? was : Math.min(was + 1, GAPS.length - 1);
+      state.seen[card.q] = { level, due: day(ok && !hinted ? GAPS[level] : 1), at: Date.now() };
     }
     if (state.last !== day()) {
       state.streak = state.last === day(-1) ? state.streak + 1 : 1;
@@ -213,7 +312,8 @@ function grade(ok) {
 
 $("daily").onclick = () => { current = ""; start(!todays().length); };
 $("nextBtn").onclick = () => grade(lastOk);
-$("quit").onclick = home;
+$("cmds").onclick = () => { current = TYPED; start(!todays().length); };
+$("quit").onclick = $("gameQuit").onclick = home;
 
 $("export").onclick = () => {
   const a = document.createElement("a");
@@ -231,10 +331,11 @@ $("file").onchange = async e => {
 };
 
 document.addEventListener("keydown", e => {
-  if ($("study").hidden || e.repeat) return;
+  if ($("study").hidden) return;
+  if (e.repeat) { if (e.key === "Enter") e.preventDefault(); return; } // holding Enter shouldn't skip answers
   if (!$("nextBtn").hidden) {
     if (e.key === "Enter" || e.code === "Space") { e.preventDefault(); grade(lastOk); }
-  } else {
+  } else if (!queue[0]?.typed) {
     $("options").children[Number(e.key) - 1]?.click();
   }
 });

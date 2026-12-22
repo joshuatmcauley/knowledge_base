@@ -1,7 +1,8 @@
 // Add your own cards: question|right answer|wrong|wrong|wrong
+// Topics named "Group: Section" share one home screen tile.
 // One card per line. Don't use | or backticks inside the text.
 const DECK = {
-"A+ Hardware": `
+"A+: Hardware": `
 What is the difference between RAM and storage?|RAM is volatile; storage keeps data without power|Storage is volatile; RAM keeps data without power|Both lose data when powered off|RAM is for files; storage is for running programs
 What does POST do?|Checks core hardware before the OS loads|Loads device drivers after the OS starts|Updates the BIOS firmware at startup|Checks the hard drive for bad sectors
 Which RAM form factor do laptops usually use?|SO-DIMM|DIMM|RIMM|SIMM
@@ -19,7 +20,7 @@ Which printer type can print multipart forms?|Impact|Laser|Inkjet|Thermal
 Which panel usually has the best viewing angles and colour?|IPS|TN|VA|CCFL
 What does a TPM store or protect?|Cryptographic keys|BIOS update files|The boot loader partition|Browser passwords only
 `,
-"A+ Networking": `
+"A+: Networking": `
 What does DHCP do?|Assigns IP settings to devices automatically|Resolves names to IP addresses|Translates private addresses to public ones|Finds the MAC address for an IP
 What does DNS do?|Resolves names to IP addresses|Assigns IP addresses to devices|Routes packets between networks|Encrypts web traffic
 What does an address starting 169.254 mean?|No DHCP response, so APIPA was used|DNS is not resolving|It is a loopback address|It is a public address
@@ -41,7 +42,7 @@ What is a VLAN?|A logical split of a switched network|An encrypted tunnel over t
 What does a default gateway do?|Takes traffic destined for other networks|Resolves hostnames|Hands out IP addresses|Blocks all inbound traffic
 What is PoE?|Power and data over one network cable|Ethernet over mains power wiring|A point-to-point encryption protocol|A fibre optic standard
 `,
-"Network+ Basics": `
+"Network+": `
 OSI layers from 1 to 7?|Physical, Data Link, Network, Transport, Session, Presentation, Application|Physical, Network, Data Link, Transport, Session, Presentation, Application|Physical, Data Link, Transport, Network, Session, Presentation, Application|Physical, Data Link, Network, Transport, Presentation, Session, Application
 OSI layers for switches and routers (typical)?|Switch 2, router 3|Switch 3, router 2|Switch 1, router 2|Switch 2, router 4
 Usable hosts in a /24?|254|256|255|128
@@ -55,7 +56,7 @@ Which DNS record points a name to a mail server?|MX|A|CNAME|AAAA
 What is a trunk port?|A switch port carrying several tagged VLANs|A port that connects only one PC|A disabled spare port|The router's internet port
 What does STP prevent?|Layer 2 switching loops|IP address conflicts|DNS spoofing|Packet fragmentation
 `,
-"Windows": `
+"A+: Windows": `
 Command to see full IP configuration?|ipconfig /all|ipconfig /renew|netstat -an|ping -a
 Commands to release then renew a DHCP lease?|ipconfig /release, ipconfig /renew|ipconfig /flushdns, ipconfig /all|netsh release, netsh renew|ipconfig /reset, ipconfig /start
 Command to clear the DNS cache?|ipconfig /flushdns|ipconfig /displaydns|nslookup /clear|ipconfig /registerdns
@@ -90,7 +91,7 @@ Symmetric vs asymmetric encryption?|Symmetric shares one key; asymmetric uses a 
 What is tailgating?|Following someone through a secure door|Watching someone type a password|Searching bins for information|Phoning while posing as IT
 Best Wi-Fi security choice today?|WPA3|WEP|WPA|WPS
 `,
-"Troubleshooting": `
+"A+: Troubleshooting": `
 First step of the CompTIA troubleshooting method?|Identify the problem|Establish a theory of probable cause|Document findings|Plan and implement the fix
 Last step of the CompTIA troubleshooting method?|Document findings, actions and outcomes|Verify full functionality|Test the theory|Implement the solution
 CompTIA malware removal: what follows verifying symptoms?|Quarantine the system|Disable System Restore|Run a full scan|Educate the user
@@ -110,5 +111,27 @@ What does sudo do?|Runs a command as another user, root by default|Shuts the sys
 Command to see free disk space?|df -h|du -sh|free -h|ls -s
 Check a service's status on systemd?|systemctl status name|service list name|journalctl start name|ps status name
 Where are most system logs kept?|/var/log|/etc/log|/home/log|/usr/bin
+`,
+"OverTheWire Bandit": `
+How do you log in to Bandit level 0?|ssh bandit0@bandit.labs.overthewire.org -p 2220|ssh bandit.labs.overthewire.org -u bandit0 -P 22|telnet bandit0@bandit.labs.overthewire.org 2220|ssh bandit0@overthewire.org:2220
+How do you read a file named - in the current folder?|cat ./-|cat -|cat "-"|cat --
+How do you read a file with spaces in its name?|Put the name in quotes|Use cat -s|Replace spaces with commas|It cannot be read directly
+Which command shows hidden files?|ls -a|ls -h|ls -r|cat -A
+Which command tells you what type of data a file holds?|file|type -f|stat -t|head
+Find files of exactly 1033 bytes?|find . -type f -size 1033c|find . -type f -size 1033b|find . -bytes 1033|ls -size 1033
+How do you hide "Permission denied" errors from find?|2>/dev/null|1>/dev/null|> errors.off|--quiet
+Which finds lines containing a word in a file?|grep word file|find word file|cut word file|locate word file
+How do you show lines that appear only once in a file?|sort, then uniq -u|uniq -u file, no sorting needed|sort -u file|grep -once
+Which command pulls readable text out of a binary file?|strings|base64|xxd -r|wc
+How do you decode a base64 file?|base64 -d file|base64 file|decode64 file|tr -d base64 file
+Which command does a ROT13 substitution?|tr|sed -r13|cut|rev13
+Which command turns a hex dump back into binary?|xxd -r|xxd|od -c|hexdump -C
+How do you unpack a .tar archive?|tar -xf file.tar|tar -cf file.tar|gzip -d file.tar|unzip file.tar
+How do you log in with a private SSH key?|ssh -i keyfile user@host|ssh -k keyfile user@host|ssh -p keyfile user@host|scp keyfile user@host
+Which tool sends text to a port on localhost?|nc localhost PORT|ping localhost PORT|cat localhost:PORT|ssh localhost PORT
+Which tool connects to a port using SSL/TLS?|openssl s_client|ssh -ssl|nc -tls13only|curl --ssh
+Which tool scans for open ports?|nmap|netcat -scan-all|ifconfig|traceroute
+Which command compares two files line by line?|diff|cmp -words|comm -x|grep -v
+Where are scheduled cron job files often found?|/etc/cron.d|/var/cron/logs|/usr/cron|/home/cron
 `
 };

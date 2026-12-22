@@ -15,9 +15,14 @@ h1{margin:0 0 4px;font-size:1.5rem}
 button,select{font:inherit;color:var(--text);background:var(--card);border:1px solid #333c4a;border-radius:8px;padding:10px 14px;cursor:pointer}
 button.primary{background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:600}
 #card{background:var(--card);border-radius:14px;padding:28px 20px;min-height:220px;display:flex;flex-direction:column;justify-content:center;text-align:center;font-size:1.2rem}
-#answer{border-top:1px solid #333c4a;margin-top:18px;padding-top:18px;color:var(--accent)}
+#card{min-height:140px}
+#options{display:grid;gap:8px;margin-top:12px}
+#options button{text-align:left}
+#options button:disabled{cursor:default;color:var(--text)}
+#options .right{background:#14532d;border-color:#22c55e}
+#options .wrong{background:#5f1d1d;border-color:#ef4444}
 [hidden]{display:none!important}
-#grade button,#show{flex:1}
+#nextBtn{flex:1}
 </style>
 </head>
 <body>
@@ -41,12 +46,9 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#06121f
 
 <section id="study" hidden>
   <p class="muted" id="left"></p>
-  <div id="card"><div id="question"></div><div id="answer" hidden></div></div>
-  <div class="row"><button class="primary" id="show">Show answer (space)</button></div>
-  <div class="row" id="grade" hidden>
-    <button id="no">Missed it (1)</button>
-    <button class="primary" id="yes">Got it (2)</button>
-  </div>
+  <div id="card"><div id="question"></div></div>
+  <div id="options"></div>
+  <div class="row"><button class="primary" id="nextBtn" hidden>Next (Enter)</button></div>
   <button id="quit">Back</button>
 </section>
 </main>
@@ -59,10 +61,9 @@ const KEY = "scrubup-v1";
 const $ = id => document.getElementById(id);
 
 const cards = Object.entries(DECK).flatMap(([topic, text]) =>
-  text.trim().split("\n").filter(l => l.includes("|")).map(l => {
-    const i = l.indexOf("|");
-    return { topic, q: l.slice(0, i).trim(), a: l.slice(i + 1).trim() };
-  }));
+  text.trim().split("\n").map(l => l.split("|").map(x => x.trim()))
+    .filter(p => p.length > 2)
+    .map(([q, a, ...wrong]) => ({ topic, q, a, wrong })));
 
 const day = (offset = 0) => {
   const d = new Date(); d.setDate(d.getDate() + offset);
@@ -114,12 +115,27 @@ function next() {
   if (!queue.length) return home();
   $("left").textContent = `${queue[0].topic} · ${queue.length} left`;
   $("question").textContent = queue[0].q;
-  $("answer").textContent = queue[0].a;
-  $("answer").hidden = $("grade").hidden = true;
-  $("show").hidden = false;
+  const card = queue[0];
+  $("options").replaceChildren(...shuffle([card.a, ...card.wrong]).map((text, i) => {
+    const btn = document.createElement("button");
+    btn.textContent = `${i + 1}. ${text}`;
+    btn.dataset.right = text === card.a ? "1" : "";
+    btn.onclick = () => choose(btn);
+    return btn;
+  }));
+  $("nextBtn").hidden = true;
 }
 
-function reveal() { $("answer").hidden = $("grade").hidden = false; $("show").hidden = true; }
+let lastOk = false;
+function choose(picked) {
+  lastOk = !!picked.dataset.right;
+  [...$("options").children].forEach(b => {
+    b.disabled = true;
+    if (b.dataset.right) b.classList.add("right");
+  });
+  if (!lastOk) picked.classList.add("wrong");
+  $("nextBtn").hidden = false;
+}
 
 function grade(ok) {
   const card = queue.shift();
@@ -145,9 +161,7 @@ Object.keys(DECK).forEach(t => $("topic").add(new Option(t, t)));
 $("topic").onchange = home;
 $("daily").onclick = () => start(false);
 $("all").onclick = () => start(true);
-$("show").onclick = reveal;
-$("yes").onclick = () => grade(true);
-$("no").onclick = () => grade(false);
+$("nextBtn").onclick = () => grade(lastOk);
 $("quit").onclick = home;
 
 $("export").onclick = () => {
@@ -167,8 +181,11 @@ $("file").onchange = async e => {
 
 document.addEventListener("keydown", e => {
   if ($("study").hidden || e.repeat) return;
-  if (e.code === "Space") { e.preventDefault(); if (!$("show").hidden) reveal(); }
-  else if (!$("grade").hidden && (e.key === "1" || e.key === "2")) grade(e.key === "2");
+  if (!$("nextBtn").hidden) {
+    if (e.key === "Enter" || e.code === "Space") { e.preventDefault(); grade(lastOk); }
+  } else {
+    $("options").children[Number(e.key) - 1]?.click();
+  }
 });
 
 home();

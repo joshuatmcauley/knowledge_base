@@ -101,6 +101,16 @@ const cards = Object.entries(DECK).flatMap(([topic, text]) =>
 // ---- Checking typed answers ----
 const ANYCASE = /Windows|Active Directory|PowerShell|SQL|Network/;
 const fill = (c, a) => c.tpl ? c.tpl.replace("____", () => a) : a;
+// The blank has one _ per character of the answer: "in" is __, "ORDER BY" is _____ __
+const blanked = c => c.tpl && fill(c, c.accept[0].replace(/\S/g, "_"));
+// "/r" is "1 letter + 1 symbol", so a "one letter" hint doesn't clash with a two-character blank.
+function shape(a) {
+  const words = a.split(" ").length;
+  const parts = [["letter", /[A-Za-z]/g], ["number", /[0-9]/g], ["symbol", /[^A-Za-z0-9\s]/g]]
+    .map(([name, re]) => [name, (a.match(re) || []).length]).filter(([, n]) => n)
+    .map(([name, n]) => `${n} ${name}${n > 1 ? "s" : ""}`).join(" + ");
+  return words > 1 ? `${words} parts: ${parts}` : parts;
+}
 const solution = c => fill(c, c.accept[0]);
 // Phones swap in curly quotes and long dashes, so undo that. Spacing and quote style don't matter.
 const tidy = t => t.replace(/[\u2018\u2019\u201C\u201D"]/g, "'").replace(/\u2014/g, "--").replace(/\u2013/g, "-")
@@ -181,7 +191,7 @@ const goalText = () => `Today: ${doneToday()}/${DAILY_GOAL}${doneToday() >= DAIL
 
 function home() {
   Games.stop();
-  $("study").hidden = $("game").hidden = true; $("home").hidden = false;
+  $("study").hidden = $("game").hidden = true; $("home").hidden = $("stats").hidden = false;
   const alive = state.last === day() || state.last === day(-1);
   const learned = cards.filter(c => (state.seen[c.q]?.level || 0) >= 3).length;
   $("stats").textContent = `${goalText()} · Streak: ${alive ? state.streak : 0} days · ${learned}/${cards.length} cards sticking`;
@@ -213,7 +223,7 @@ function start(isPractice) {
   queue = practice ? shuffle(pool()) : todays();
   graded = new Set();
   if (!queue.length) return home();
-  $("home").hidden = true; $("study").hidden = false;
+  $("home").hidden = $("stats").hidden = true; $("study").hidden = false; // the study line has its own live count
   next();
 }
 
@@ -240,8 +250,8 @@ let lastOk = false, hinted = false;
 // Three tries: a clue after the first miss, the letter pattern after the second, the answer after the third.
 function askTyped(card) {
   const make = (tag, props) => Object.assign(document.createElement(tag), props);
-  if (card.tpl) $("question").append(make("pre", { textContent: card.tpl }));
-  const input = make("input", { type: "text", autocomplete: "off", spellcheck: false, placeholder: card.tpl ? "Fill in the ____" : "Type the command" });
+  if (card.tpl) $("question").append(make("pre", { textContent: blanked(card) }));
+  const input = make("input", { type: "text", autocomplete: "off", spellcheck: false, placeholder: card.tpl ? shape(card.accept[0]) : "Type the command" });
   input.setAttribute("autocapitalize", "off"); input.setAttribute("autocorrect", "off"); input.setAttribute("aria-label", "Your answer");
   const tries = make("p", { className: "muted", textContent: "3 tries" });
   const log = make("div", {}); log.setAttribute("aria-live", "polite");

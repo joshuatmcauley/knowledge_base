@@ -55,7 +55,7 @@ const Games = (() => {
     };
     const show = () => {
       const c = deck[i % deck.length];
-      q.textContent = c.q; tpl.textContent = c.tpl || ""; tpl.hidden = !c.tpl;
+      q.textContent = c.q; tpl.textContent = blanked(c) || ""; tpl.hidden = !c.tpl;
       input.value = ""; input.focus(); tick();
     };
     const form = el("form", { onsubmit: e => {

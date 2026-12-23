@@ -1,5 +1,6 @@
 // Typed cards. Each line: [question, template, [accepted answers], hint]
 // Put ____ in the template where the answer goes, or use null if they type the whole command.
+// The app resizes the blank to fit the first accepted answer, so always write exactly four underscores.
 // The first accepted answer is the one shown. Letter-by-letter hints are made automatically.
 const COMMANDS = {
 "A+: Windows": [

@@ -99,7 +99,7 @@ const cards = Object.entries(DECK).flatMap(([topic, text]) =>
     list.map(([q, tpl, accept, hint]) => ({ topic, q, tpl, accept, hint, typed: true }))));
 
 // ---- Checking typed answers ----
-const ANYCASE = /Windows|Active Directory|PowerShell|SQL|Network/;
+const ANYCASE = /Windows|Active Directory|PowerShell|SQL|Network|Cisco/;
 const fill = (c, a) => c.tpl ? c.tpl.replace("____", () => a) : a;
 // The blank has one _ per character of the answer: "in" is __, "ORDER BY" is _____ __
 const blanked = c => c.tpl && fill(c, c.accept[0].replace(/\S/g, "_"));
@@ -177,7 +177,9 @@ const groupOf = c => c.topic.split(":")[0];
 const groups = [...new Set(cards.map(groupOf))];
 const TYPED = "*typed"; // special category: every typed command
 let current = ""; // "" means all categories
-const pool = () => cards.filter(c => !current || (current === TYPED ? c.typed : groupOf(c) === current));
+const OPTIONAL = ["Cisco (optional)"]; // kept out of the daily mix, typed mix, Command Sprint and totals
+const core = cards.filter(c => !OPTIONAL.includes(c.topic));
+const pool = () => (OPTIONAL.includes(current) ? cards : core).filter(c => !current || (current === TYPED ? c.typed : groupOf(c) === current));
 
 // Everything due, then everything not seen yet. No daily cap.
 function todays() {
@@ -193,8 +195,8 @@ function home() {
   Games.stop();
   $("study").hidden = $("game").hidden = true; $("home").hidden = $("stats").hidden = false;
   const alive = state.last === day() || state.last === day(-1);
-  const learned = cards.filter(c => (state.seen[c.q]?.level || 0) >= 3).length;
-  $("stats").textContent = `${goalText()} · Streak: ${alive ? state.streak : 0} days · ${learned}/${cards.length} cards sticking`;
+  const learned = core.filter(c => (state.seen[c.q]?.level || 0) >= 3).length;
+  $("stats").textContent = `${goalText()} · Streak: ${alive ? state.streak : 0} days · ${learned}/${core.length} cards sticking`;
   $("tiles").replaceChildren(...groups.map(tile));
   $("games").replaceChildren(...Games.tiles());
   current = "";

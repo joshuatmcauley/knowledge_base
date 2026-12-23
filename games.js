@@ -44,7 +44,7 @@ const Games = (() => {
 
   // 60 seconds, as many commands as you can type.
   function sprint() {
-    const deck = shuffle(cards.filter(c => c.typed)), missed = [], end = Date.now() + 60000;
+    const deck = shuffle(core.filter(c => c.typed)), missed = [], end = Date.now() + 60000;
     let i = 0, score = 0;
     const q = el("div"), tpl = el("pre"), note = el("p", { className: "muted" }), input = plain(field());
     const tick = () => {

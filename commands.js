@@ -31,13 +31,6 @@ const COMMANDS = {
 "Network+": [
 ["Look up the mail servers for example.com.", "nslookup -type=____ example.com", ["mx"], "The DNS record type for mail exchange."],
 ["Show the ARP table.", "arp ____", ["-a", "/a"], "One letter, short for all."],
-["Cisco: go from user mode (>) to privileged mode (#).", null, ["enable", "en"], "You're switching on more power."],
-["Cisco: enter global configuration mode.", null, ["configure terminal", "conf t", "config t"], "Two words: set up + the screen you're typing in."],
-["Cisco: list interfaces with their IPs and up/down status, one per line.", "show ip interface ____", ["brief", "br", "bri"], "Another word for short."],
-["Cisco: turn an interface on.", null, ["no shutdown", "no shut"], "Cisco undoes a command by putting 'no' in front."],
-["Cisco: put an access port in VLAN 10.", "switchport ____ vlan 10", ["access"], "The opposite of a trunk port."],
-["Cisco: save the running config so it survives a reboot.", "copy running-config ____", ["startup-config", "start"], "The config the device loads when it starts."],
-["Cisco: show which MAC addresses are on which ports.", "show ____", ["mac address-table", "mac-address-table"], "It's the table of MAC addresses, literally."],
 ],
 "Linux": [
 ["List every file with details, including hidden ones.", null, ["ls -la", "ls -al", "ls -l -a", "ls -a -l"], "The list command with two letters: long and all."],
@@ -109,5 +102,15 @@ const COMMANDS = {
 ["Send your commits to GitHub.", null, ["git push", "git push origin main"], "The opposite of pull."],
 ["See what's changed or staged.", null, ["git status"], "Ask git what state things are in."],
 ["Safely undo a commit that's already pushed.", "git ____ HEAD", ["revert"], "Not reset. This makes a new commit that undoes the old one."],
+],
+// Optional: only shown when you tap its tile (see OPTIONAL in index.html).
+"Cisco (optional)": [
+["Cisco: go from user mode (>) to privileged mode (#).", null, ["enable", "en"], "You're switching on more power."],
+["Cisco: enter global configuration mode.", null, ["configure terminal", "conf t", "config t"], "Two words: set up + the screen you're typing in."],
+["Cisco: list interfaces with their IPs and up/down status, one per line.", "show ip interface ____", ["brief", "br", "bri"], "Another word for short."],
+["Cisco: turn an interface on.", null, ["no shutdown", "no shut"], "Cisco undoes a command by putting 'no' in front."],
+["Cisco: put an access port in VLAN 10.", "switchport ____ vlan 10", ["access"], "The opposite of a trunk port."],
+["Cisco: save the running config so it survives a reboot.", "copy running-config ____", ["startup-config", "start"], "The config the device loads when it starts."],
+["Cisco: show which MAC addresses are on which ports.", "show ____", ["mac address-table", "mac-address-table"], "It's the table of MAC addresses, literally."],
 ],
 };

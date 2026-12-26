@@ -24,6 +24,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#06121f
 #tiles,.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px}
 .tile:hover{border-color:var(--accent)}
+a.tile{color:var(--text);background:var(--card);border:1px solid #333c4a;border-radius:8px;text-decoration:none}
 h2{font-size:1.1rem;margin:24px 0 10px}
 #daily{flex:1}
 input[type=text]{width:100%;font:16px/1.4 ui-monospace,Consolas,monospace;color:var(--text);background:#0a0d11;border:1px solid #333c4a;border-radius:8px;padding:12px}
@@ -53,6 +54,8 @@ pre{font:15px/1.5 ui-monospace,Consolas,monospace;background:#0a0d11;border-radi
 <section id="home">
   <div class="row"><button class="primary" id="daily">Start today's mix</button><button id="cmds">Type commands only</button></div>
   <p class="muted" id="msg"></p>
+  <h2>Network+ exam</h2>
+  <a class="tile" id="netplus" href="netplus.html"><strong>🌐 Network+ Scrub Up</strong><span class="muted">Notes, quizzes, mock exams and drills. Separate progress.</span></a>
   <h2>Categories</h2>
   <div id="tiles"></div>
   <h2>Minigames</h2>

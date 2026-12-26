@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network+ Scrub Up</title>
+<style>
+:root{--bg:#0f1216;--card:#1a1f27;--text:#e8ebf0;--muted:#8c96a5;--accent:#4da3ff;--line:#333c4a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;overflow-wrap:break-word}
+main{max-width:620px;margin:auto;padding:24px 16px}
+h1{margin:0 0 4px;font-size:1.5rem}
+h2{font-size:1.1rem;margin:24px 0 10px}
+h3{font-size:1rem;margin:18px 0 6px}
+a{color:var(--accent)}
+.muted{color:var(--muted);font-size:.9rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:600}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grow{flex:1}
+.panel{background:var(--card);border-radius:14px;padding:22px 18px;margin:12px 0;text-align:center;font-size:1.1rem}
+.big{font-size:1.8rem;font-weight:700}
+.opts{display:grid;gap:8px;margin-top:12px}
+.opts button{text-align:left}
+button:disabled{cursor:default;color:var(--text)}
+button.right{background:#14532d;border-color:#22c55e}
+button.wrong{background:#5f1d1d;border-color:#ef4444}
+button.sel{border-color:var(--accent);background:#1d3550}
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px}
+.tile:hover{border-color:var(--accent)}
+details{background:var(--card);border-radius:12px;margin:10px 0;padding:0 14px}
+summary{cursor:pointer;padding:14px 0}
+summary strong{margin-right:6px}
+.bar{height:6px;border-radius:3px;background:#0a0d11;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:#22c55e}
+.obj{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0}
+.obj .muted{flex:none}
+input[type=text],input[type=date]{width:100%;font:16px/1.4 ui-monospace,Consolas,monospace;color:var(--text);background:#0a0d11;border:1px solid var(--line);border-radius:8px;padding:12px}
+input[type=date]{width:auto}
+input:focus{outline:2px solid var(--accent)}
+pre{font:14px/1.5 ui-monospace,Consolas,monospace;background:#0a0d11;border-radius:8px;padding:12px;margin:12px 0 0;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+.hint{border-left:3px solid var(--accent);padding:4px 12px;margin:10px 0}
+.good{border-color:#22c55e}.bad{border-color:#ef4444}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95rem}
+th,td{text-align:left;vertical-align:top;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600}
+#learnBody ul{padding-left:20px;margin:10px 0}
+#learnBody li{margin:6px 0}
+.cols{display:grid;grid-template-columns:2fr 3fr;gap:10px}
+.cols>div{display:grid;gap:8px;align-content:start;grid-auto-rows:minmax(56px,auto)}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;margin:12px 0}
+.nums button{padding:0}
+.nums .done{background:#1d3550}
+.nums .flag{border-color:#f59e0b;border-width:2px}
+.nums .now{outline:2px solid var(--text)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Network+ Scrub Up</h1>
+<div class="muted" id="stats"></div>
+
+<section id="home">
+  <div class="row"><button class="primary grow" id="daily">Start today's mix</button><button id="weak">Weak spots</button></div>
+  <p class="muted" id="msg"></p>
+  <div class="row" style="align-items:center"><label for="examDate">Exam date</label><input type="date" id="examDate"><span class="muted" id="countdown"></span></div>
+  <h2>Learn the objectives</h2>
+  <div id="domains"></div>
+  <h2>Mock exam</h2>
+  <div id="exams"></div>
+  <h2>Drills</h2>
+  <div id="games" class="tilegrid"></div>
+  <div class="row">
+    <button id="export">Back up progress</button>
+    <button id="import">Restore backup</button>
+    <input type="file" id="file" accept=".json" hidden>
+    <button id="sync">GitHub sync</button>
+  </div>
+  <p class="muted" id="syncStatus" aria-live="polite"></p>
+  <p><a href="./">Back to Daily Scrub Up</a></p>
+</section>
+
+<section id="learn" hidden>
+  <div id="learnBody"></div>
+  <div class="row"><button class="primary grow" id="quizObj"></button></div>
+  <div class="row"><button id="learnBack">Back</button><button id="learnNext"></button></div>
+</section>
+
+<section id="study" hidden>
+  <p class="muted" id="left"></p>
+  <div class="panel" id="question"></div>
+  <div class="opts" id="options"></div>
+  <div id="why" aria-live="polite"></div>
+  <div class="row"><button class="primary grow" id="nextBtn" hidden>Next</button></div>
+  <button id="quit">Back</button>
+</section>
+
+<section id="exam" hidden>
+  <p id="examInfo"></p>
+  <div id="examBody"></div>
+</section>
+
+<section id="game" hidden>
+  <p id="gameInfo"></p>
+  <div id="gameBody"></div>
+  <div class="row"><button id="gameQuit">Back</button></div>
+</section>
+</main>
+
+<script src="netplus-cards.js"></script>
+<script src="netplus-notes.js"></script>
+<script src="gh-sync.js"></script>
+<script src="netplus-games.js"></script>
+<script src="netplus-app.js"></script>
+</body>
+</html>

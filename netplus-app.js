@@ -40,6 +40,9 @@ const day = (offset = 0) => {
 const blank = { seen: {}, read: {}, exams: [], streak: 0, last: null, today: null, count: 0, best: {}, examDate: "", examDateAt: 0, course: [], courseAt: 0 };
 let state = { ...blank };
 try { state = { ...blank, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+// Saves from before modules could be ticked off only noted them as read, so count those as done.
+const withDone = s => ({ ...s, done: s.done ?? { ...s.read } });
+state = withDone(state);
 // Built-in cards plus the pasted ones. Pasted cards live only in the saved progress, never in this public repo.
 let cards = [];
 function loadCards() {
@@ -53,14 +56,15 @@ const save = () => { store(); gh.schedule(); };
 // Joins two copies. The newest answer for each card wins, and every mock exam is kept.
 function mergeProgress(local, remote) {
   if (!remote) return { data: local };
-  remote = { ...blank, ...remote };
-  const seen = { ...remote.seen }, read = { ...remote.read };
+  remote = withDone({ ...blank, ...remote }); local = withDone(local);
+  const seen = { ...remote.seen }, read = { ...remote.read }, done = { ...remote.done };
   for (const [q, v] of Object.entries(local.seen)) if (!seen[q] || (v.at || 0) >= (seen[q].at || 0)) seen[q] = v;
   for (const [o, at] of Object.entries(local.read)) read[o] = Math.max(at, read[o] || 0);
+  for (const [o, at] of Object.entries(local.done)) done[o] = Math.max(at, done[o] || 0);
   const newer = key => (local[key] || "") >= (remote[key] || "") ? local : remote;
   const course = local.courseAt >= remote.courseAt ? local : remote;
   const dated = local.examDateAt >= remote.examDateAt ? local : remote;
-  return { data: { seen, read,
+  return { data: { seen, read, done,
     exams: [...new Map([...remote.exams, ...local.exams].map(x => [x.at, x])).values()].sort((a, b) => a.at - b.at),
     streak: local.last === remote.last ? Math.max(local.streak, remote.streak) : newer("last").streak,
     last: newer("last").last, today: newer("today").today,
@@ -90,6 +94,8 @@ const mastered = list => list.filter(c => level(c) >= MASTERED).length;
 const got = c => { const s = state.seen[c.q]; return !!s && (s.got ?? s.level > 0); };
 const known = list => list.filter(got).length;
 const waiting = list => list.filter(c => !state.seen[c.q] || state.seen[c.q].due <= day());
+// A module is done once every question has been answered, or when it has been marked by hand.
+const moduleDone = o => !!state.done[o] || cards.filter(c => c.obj === o).every(c => state.seen[c.q]);
 const weakCards = () => cards.filter(c => state.seen[c.q] && !got(c));
 const doneToday = () => state.today === day() ? state.count : 0;
 const goalText = () => `Today: ${doneToday()}/${DAILY_GOAL}${doneToday() >= DAILY_GOAL ? " ✓ goal hit" : ""}`;
@@ -132,15 +138,15 @@ function home() {
 
   const open = new Set([...$("domains").querySelectorAll("details[open]")].map(d => d.dataset.id));
   $("domains").replaceChildren(...NP_DOMAINS.map(d => {
-    const mine = cards.filter(c => domainOf(c) === d.id), done = known(mine);
+    const mine = cards.filter(c => domainOf(c) === d.id), modules = objectives.filter(o => o[0] === d.id), finished = modules.filter(moduleDone).length;
     const box = el("details", { open: open.has(d.id) },
-      el("summary", {}, el("strong", { textContent: `${d.id}. ${d.name}` }),
-        el("span", { className: "muted", textContent: `${d.weight}% of the exam · ${done}/${mine.length} right` }), progress(mine)),
-      ...objectives.filter(o => o[0] === d.id).map(o => {
+      el("summary", {}, el("strong", { textContent: `${finished === modules.length ? "✅ " : ""}${d.id}. ${d.name}` }),
+        el("span", { className: "muted", textContent: `${d.weight}% of the exam · ${finished}/${modules.length} modules done · ${known(mine)}/${mine.length} right` }), progress(mine)),
+      ...modules.map(o => {
         const own = cards.filter(c => c.obj === o);
         return el("button", { className: "obj", onclick: () => learn(o) },
-          el("span", { className: "grow" }, `${o} ${NP_NOTES[o][0]}`, progress(own)),
-          el("span", { className: "muted", textContent: `${state.read[o] ? "Read · " : ""}${known(own)}/${own.length} right` }));
+          el("span", { className: "grow" }, `${moduleDone(o) ? "✅ " : ""}${o} ${NP_NOTES[o][0]}`, progress(own)),
+          el("span", { className: "muted", textContent: `${moduleDone(o) ? "Done · " : state.read[o] ? "Read · " : ""}${known(own)}/${own.length} right` }));
       }));
     box.dataset.id = d.id;
     return box;
@@ -216,12 +222,14 @@ function learn(obj) {
   show("learn");
   const [title, text] = NP_NOTES[obj], own = cards.filter(c => c.obj === obj);
   const following = objectives[objectives.indexOf(obj) + 1];
-  $("learnBody").replaceChildren(el("h2", { textContent: `${obj} ${title}` }), ...renderNotes(text));
+  $("learnBody").replaceChildren(el("h2", { textContent: `${moduleDone(obj) ? "✅ " : ""}${obj} ${title}` }), ...renderNotes(text));
   $("quizObj").textContent = `Quiz me on this (${own.length})`;
   $("quizObj").onclick = () => {
     state.read[obj] = Date.now(); save();
     study(() => own, () => learn(obj));
   };
+  $("markDone").hidden = moduleDone(obj);
+  $("markDone").onclick = () => { state.read[obj] = state.done[obj] = Date.now(); save(); home(); };
   $("learnNext").hidden = !following;
   $("learnNext").textContent = following ? `Next: ${following} ${NP_NOTES[following][0]}` : "";
   $("learnNext").onclick = () => { state.read[obj] = Date.now(); save(); learn(following); };
@@ -479,7 +487,7 @@ $("file").onchange = async e => {
   try {
     const data = JSON.parse(await e.target.files[0].text());
     if (!data.seen || !data.read) throw 0; // the main app's backups have no "read"
-    state = { ...blank, ...data }; loadCards(); save(); home();
+    state = withDone({ ...blank, ...data }); loadCards(); save(); home();
   } catch { $("syncStatus").textContent = "That isn't a Network+ progress backup."; }
   e.target.value = "";
 };

@@ -39,8 +39,10 @@ summary strong{margin-right:6px}
 .obj .muted{flex:none}
 input[type=text],input[type=date]{width:100%;font:16px/1.4 ui-monospace,Consolas,monospace;color:var(--text);background:#0a0d11;border:1px solid var(--line);border-radius:8px;padding:12px}
 input[type=date]{width:auto}
-input:focus{outline:2px solid var(--accent)}
+textarea{width:100%;font:16px/1.4 ui-monospace,Consolas,monospace;color:var(--text);background:#0a0d11;border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:6px}
+input:focus,textarea:focus{outline:2px solid var(--accent)}
 pre{font:14px/1.5 ui-monospace,Consolas,monospace;background:#0a0d11;border-radius:8px;padding:12px;margin:12px 0 0;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+.answer{white-space:pre-wrap;text-align:left}
 .hint{border-left:3px solid var(--accent);padding:4px 12px;margin:10px 0}
 .good{border-color:#22c55e}.bad{border-color:#ef4444}
 table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95rem}
@@ -69,6 +71,8 @@ th{color:var(--muted);font-weight:600}
   <div class="row" style="align-items:center"><label for="examDate">Exam date</label><input type="date" id="examDate"><span class="muted" id="countdown"></span></div>
   <h2>Learn the objectives</h2>
   <div id="domains"></div>
+  <h2>My course cards</h2>
+  <div id="course"></div>
   <h2>Mock exam</h2>
   <div id="exams"></div>
   <h2>Drills</h2>
@@ -87,6 +91,17 @@ th{color:var(--muted);font-weight:600}
   <div id="learnBody"></div>
   <div class="row"><button class="primary grow" id="quizObj"></button></div>
   <div class="row"><button id="learnBack">Back</button><button id="learnNext"></button></div>
+</section>
+
+<section id="add" hidden>
+  <h2>Add course cards</h2>
+  <p>In Quizlet, open the set in a browser, tap the three dots, then Export, and copy the text. If Export isn't there, copy the list of terms from the page.</p>
+  <label for="paste">Paste the cards here</label>
+  <textarea id="paste" rows="8" spellcheck="false"></textarea>
+  <div id="preview" aria-live="polite"></div>
+  <div class="row"><button class="primary grow" id="addSave" disabled>Add cards</button><button id="addSwap">Swap sides</button></div>
+  <p class="muted">Cards are saved on this device, and in your private app-data repo if GitHub sync is on. They're never added to the public site.</p>
+  <button id="addBack">Back</button>
 </section>
 
 <section id="study" hidden>

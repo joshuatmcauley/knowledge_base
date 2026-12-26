@@ -10,12 +10,14 @@ const el = (tag, props = {}, ...kids) => {
   n.append(...kids); return n;
 };
 
-const cards = Object.entries(NP_CARDS).flatMap(([obj, text]) =>
+const builtIn = Object.entries(NP_CARDS).flatMap(([obj, text]) =>
   text.trim().split("\n").map(l => l.split("|").map(x => x.trim()))
     .map(([q, a, w1, w2, w3, why]) => ({ obj, q, a, wrong: [w1, w2, w3], why })))
   .concat(NP_COMMANDS.map(([obj, q, tpl, accept, hint]) => ({ obj, q, tpl, accept, hint, typed: true })));
 const objectives = Object.keys(NP_NOTES);
 const domainOf = c => c.obj[0];
+const COURSE = "course"; // the objective name used for cards the user pasted in
+const topicOf = c => c.obj === COURSE ? "My course cards" : `${c.obj} ${NP_NOTES[c.obj][0]}`;
 
 // ---- Checking typed answers ----
 const strictCase = c => /^(Linux|Nmap)/.test(c.q);
@@ -35,9 +37,16 @@ const day = (offset = 0) => {
   const d = new Date(); d.setDate(d.getDate() + offset);
   return d.toLocaleDateString("en-CA");
 };
-const blank = { seen: {}, read: {}, exams: [], streak: 0, last: null, today: null, count: 0, best: {}, examDate: "", examDateAt: 0 };
+const blank = { seen: {}, read: {}, exams: [], streak: 0, last: null, today: null, count: 0, best: {}, examDate: "", examDateAt: 0, course: [], courseAt: 0 };
 let state = { ...blank };
 try { state = { ...blank, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+// Built-in cards plus the pasted ones. Pasted cards live only in the saved progress, never in this public repo.
+let cards = [];
+function loadCards() {
+  const taken = new Set(builtIn.map(c => c.q));
+  cards = builtIn.concat(state.course.map(([t, d]) => ({ obj: COURSE, q: taken.has(t) ? t + " (course)" : t, a: d, flip: true })));
+}
+loadCards();
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 const save = () => { store(); gh.schedule(); };
 
@@ -49,6 +58,7 @@ function mergeProgress(local, remote) {
   for (const [q, v] of Object.entries(local.seen)) if (!seen[q] || (v.at || 0) >= (seen[q].at || 0)) seen[q] = v;
   for (const [o, at] of Object.entries(local.read)) read[o] = Math.max(at, read[o] || 0);
   const newer = key => (local[key] || "") >= (remote[key] || "") ? local : remote;
+  const course = local.courseAt >= remote.courseAt ? local : remote;
   const dated = local.examDateAt >= remote.examDateAt ? local : remote;
   return { data: { seen, read,
     exams: [...new Map([...remote.exams, ...local.exams].map(x => [x.at, x])).values()].sort((a, b) => a.at - b.at),
@@ -56,12 +66,13 @@ function mergeProgress(local, remote) {
     last: newer("last").last, today: newer("today").today,
     count: local.today === remote.today ? Math.max(local.count, remote.count) : newer("today").count,
     best: Games.mergeBest(local.best, remote.best),
-    examDate: dated.examDate, examDateAt: dated.examDateAt } };
+    examDate: dated.examDate, examDateAt: dated.examDateAt,
+    course: course.course, courseAt: course.courseAt } };
 }
 const gh = GhSync({
   file: "netplus.json",
   get: () => state,
-  set: data => { state = data; store(); if (!$("home").hidden) home(); },
+  set: data => { state = data; loadCards(); store(); if (!$("home").hidden) home(); },
   merge: mergeProgress,
   onStatus: s => $("syncStatus").textContent = s,
 });
@@ -98,7 +109,7 @@ function record(card, ok, hinted) {
 // ---- Screens ----
 function show(id) {
   Games.stop(); clearInterval(examTimer);
-  for (const s of ["home", "learn", "study", "exam", "game"]) $(s).hidden = s !== id;
+  for (const s of ["home", "learn", "add", "study", "exam", "game"]) $(s).hidden = s !== id;
   $("stats").hidden = id !== "home";
   scrollTo(0, 0);
 }
@@ -127,6 +138,14 @@ function home() {
     box.dataset.id = d.id;
     return box;
   }));
+
+  const mine = cards.filter(c => c.obj === COURSE), due = waiting(mine);
+  $("course").replaceChildren(el("div", { className: "tilegrid" },
+    ...(mine.length ? [el("button", { className: "tile", onclick: () => start(due.length ? due : mine, !due.length) },
+      el("strong", { textContent: "Study my cards" }),
+      el("span", { className: "muted", textContent: `${due.length ? due.length + " to do" : "Done, tap to practise"} · ${sticking(mine)}/${mine.length} sticking` }))] : []),
+    el("button", { className: "tile", onclick: addCards },
+      el("strong", { textContent: "Add cards" }), el("span", { className: "muted", textContent: "Paste from Quizlet. Stays private to you." }))));
 
   const running = loadExam(), last = state.exams.at(-1);
   $("exams").replaceChildren(
@@ -208,10 +227,11 @@ function next() {
   if (!queue.length) return leave();
   const card = queue[0];
   hinted = false;
-  $("left").textContent = `${card.obj} ${NP_NOTES[card.obj][0]} · ${queue.length} left · ${goalText()}`;
+  $("left").textContent = `${topicOf(card)} · ${queue.length} left · ${goalText()}`;
   $("question").textContent = card.q;
   $("why").replaceChildren(); $("nextBtn").hidden = true;
   if (card.typed) return askTyped(card);
+  if (card.flip) return askFlip(card);
   $("options").replaceChildren(...shuffle([card.a, ...card.wrong]).map((text, i) =>
     el("button", { textContent: `${i + 1}. ${text}`, onclick: e => choose(card, text, e.currentTarget) })));
 }
@@ -224,6 +244,16 @@ function choose(card, text, picked) {
   if (!lastOk) picked.classList.add("wrong");
   $("why").append(el("div", { className: "hint " + (lastOk ? "good" : "bad"), textContent: card.why }));
   $("nextBtn").hidden = false;
+}
+
+// Pasted cards have no wrong answers to choose from, so you mark yourself.
+function askFlip(card) {
+  const mark = ok => { lastOk = ok; grade(); };
+  $("options").replaceChildren(el("button", { className: "primary", textContent: "Show answer", onclick: () => {
+    $("why").append(el("div", { className: "hint answer", textContent: card.a }));
+    $("options").replaceChildren(el("button", { textContent: "I knew it", onclick: () => mark(true) }),
+      el("button", { textContent: "I didn't know it", onclick: () => mark(false) }));
+  } }));
 }
 
 // Three tries: a clue after the first miss, the letter pattern after the second, the answer after the third.
@@ -273,6 +303,39 @@ function grade() {
   next();
 }
 
+// ---- Adding course cards ----
+// Quizlet's export puts a tab between term and definition. Text copied from the page has them on alternate lines.
+function parseCards(text) {
+  const lines = text.replace(/\r/g, "").split("\n").filter(l => l.trim()), out = [];
+  if (lines.some(l => l.includes("\t"))) {
+    for (const l of lines) {
+      const cut = l.indexOf("\t");
+      if (cut >= 0) out.push([l.slice(0, cut).trim(), l.slice(cut + 1).trim()]);
+      else if (out.length) out.at(-1)[1] += "\n" + l.trim(); // a definition that runs over several lines
+    }
+  } else for (let i = 0; i + 1 < lines.length; i += 2) out.push([lines[i].trim(), lines[i + 1].trim()]);
+  return out.filter(([t, d]) => t && d);
+}
+let swapped = false;
+const pasted = () => parseCards($("paste").value).map(([t, d]) => swapped ? [d, t] : [t, d]);
+function preview() {
+  const found = pasted();
+  $("addSave").disabled = !found.length;
+  $("addSave").textContent = found.length ? `Add ${found.length} card${found.length === 1 ? "" : "s"}` : "Add cards";
+  $("preview").replaceChildren(...(found.length ? [el("p", { textContent: "Check these look right. Front in bold, answer below." }),
+    ...found.slice(0, 3).map(([t, d]) => el("div", { className: "hint answer" }, el("strong", { textContent: t }), "\n" + d))]
+    : $("paste").value.trim() ? [el("p", { textContent: "No cards found yet. Each one needs a term and a definition." })] : []));
+}
+function addCards() { swapped = false; $("paste").value = ""; show("add"); preview(); }
+$("paste").oninput = preview;
+$("addSwap").onclick = () => { swapped = !swapped; preview(); };
+$("addBack").onclick = () => home();
+$("addSave").onclick = () => {
+  // Pasting the same set again updates it and doesn't make doubles.
+  state.course = [...new Map([...state.course, ...pasted()])]; state.courseAt = Date.now();
+  loadCards(); save(); home();
+};
+
 // ---- Mock exam ----
 let examTimer;
 const loadExam = () => {
@@ -294,7 +357,7 @@ function split(total) {
 }
 function newExam(type) {
   const { questions, minutes } = EXAMS[type];
-  const picks = split(questions).flatMap(p => shuffle(cards.filter(c => !c.typed && domainOf(c) === p.id)).slice(0, p.n));
+  const picks = split(questions).flatMap(p => shuffle(cards.filter(c => c.wrong && domainOf(c) === p.id)).slice(0, p.n));
   return { type, at: 0, ends: Date.now() + minutes * 60000,
     items: shuffle(picks).map(c => ({ q: c.q, options: shuffle([c.a, ...c.wrong]), pick: null, flag: false })) };
 }
@@ -371,7 +434,7 @@ $("file").onchange = async e => {
   try {
     const data = JSON.parse(await e.target.files[0].text());
     if (!data.seen || !data.read) throw 0; // the main app's backups have no "read"
-    state = { ...blank, ...data }; save(); home();
+    state = { ...blank, ...data }; loadCards(); save(); home();
   } catch { $("syncStatus").textContent = "That isn't a Network+ progress backup."; }
   e.target.value = "";
 };

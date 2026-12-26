@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Network+ Scrub Up</title>
+<!-- On every update, raise this number and the ?v= on each script at the bottom to match. Open pages then update themselves. -->
+<meta name="version" content="5">
 <style>
 :root{--bg:#0f1216;--card:#1a1f27;--text:#e8ebf0;--muted:#8c96a5;--accent:#4da3ff;--line:#333c4a;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -86,6 +88,7 @@ th{color:var(--muted);font-weight:600}
   </div>
   <p class="muted" id="syncStatus" aria-live="polite"></p>
   <p><a href="./">Back to Daily Scrub Up</a></p>
+  <p class="muted" id="version"></p>
 </section>
 
 <section id="learn" hidden>
@@ -128,10 +131,10 @@ th{color:var(--muted);font-weight:600}
 </section>
 </main>
 
-<script src="netplus-cards.js"></script>
-<script src="netplus-notes.js"></script>
-<script src="gh-sync.js"></script>
-<script src="netplus-games.js"></script>
-<script src="netplus-app.js"></script>
+<script src="netplus-cards.js?v=5"></script>
+<script src="netplus-notes.js?v=5"></script>
+<script src="gh-sync.js?v=5"></script>
+<script src="netplus-games.js?v=5"></script>
+<script src="netplus-app.js?v=5"></script>
 </body>
 </html>

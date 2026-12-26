@@ -125,6 +125,7 @@ function show(id) {
   for (const s of ["home", "learn", "add", "study", "result", "exam", "game"]) $(s).hidden = s !== id;
   $("stats").hidden = id !== "home";
   scrollTo(0, 0);
+  $(id).dispatchEvent(new Event("shown"));
 }
 
 function home() {
@@ -480,6 +481,7 @@ $("weak").onclick = () => start(weakCards(), { isPractice: true });
 $("nextBtn").onclick = advance;
 $("quit").onclick = () => results();
 $("learnBack").onclick = $("gameQuit").onclick = home;
+$("home").addEventListener("shown", () => update());
 $("examDate").onchange = e => { state.examDate = e.target.value; state.examDateAt = Date.now(); save(); countdown(); };
 $("export").onclick = () => el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(state)], { type: "application/json" })), download: "netplus-progress.json" }).click();
 $("import").onclick = () => $("file").click();
@@ -500,6 +502,27 @@ document.addEventListener("keydown", e => {
   } else if (!queue[0]?.typed) $("options").children[Number(e.key) - 1]?.click();
 });
 
+// ---- Updates ----
+// Phones can keep showing an old copy, so ask the site for its version and move to the newer page.
+// Only from the home screen, so a set is never cut off. Progress is in localStorage and isn't touched.
+const VERSION = Number(document.querySelector("meta[name=version]").content);
+let newest = VERSION;
+$("version").textContent = `Version ${VERSION}`;
+async function checkVersion() {
+  if (document.visibilityState !== "visible") return;
+  try {
+    const page = await (await fetch(location.pathname, { cache: "no-store" })).text();
+    newest = Number(page.match(/name="version" content="(\d+)"/)?.[1]) || VERSION;
+  } catch {} // offline
+  update();
+}
+function update() {
+  const tried = Number(new URLSearchParams(location.search).get("v")) || 0; // stops it reloading for ever
+  if (newest > VERSION && newest > tried && !$("home").hidden && document.activeElement?.tagName !== "INPUT") location.replace(`${location.pathname}?v=${newest}`);
+}
+document.addEventListener("visibilitychange", checkVersion);
+
 $("syncStatus").textContent = gh.status();
 home();
 gh.sync();
+checkVersion();

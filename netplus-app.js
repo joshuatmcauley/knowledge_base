@@ -1,7 +1,7 @@
 // Network+ section. Its progress is separate from the main Daily Scrub Up deck.
 const DAILY_GOAL = 30; // a target, not a limit
 const GAPS = [0, 1, 3, 7, 14, 30, 60]; // days until a card returns, by level
-const STICKING = 3; // the level at which a card counts as learned
+const MASTERED = 3; // the level a card reaches after three right answers on different days
 const KEY = "netplus-v1", EXAM_KEY = "netplus-exam";
 const EXAMS = { full: { name: "Full mock", questions: 90, minutes: 90 }, short: { name: "Quick mock", questions: 30, minutes: 30 } };
 const $ = id => document.getElementById(id);
@@ -85,9 +85,12 @@ const shuffle = a => {
   return a;
 };
 const level = c => state.seen[c.q]?.level || 0;
-const sticking = list => list.filter(c => level(c) >= STICKING).length;
+const mastered = list => list.filter(c => level(c) >= MASTERED).length;
+// Whether the latest answer was right, retries and mocks included. Older saves have no "got", so use the level.
+const got = c => { const s = state.seen[c.q]; return !!s && (s.got ?? s.level > 0); };
+const known = list => list.filter(got).length;
 const waiting = list => list.filter(c => !state.seen[c.q] || state.seen[c.q].due <= day());
-const weakCards = () => cards.filter(c => state.seen[c.q]?.miss && level(c) < STICKING);
+const weakCards = () => cards.filter(c => state.seen[c.q] && !got(c));
 const doneToday = () => state.today === day() ? state.count : 0;
 const goalText = () => `Today: ${doneToday()}/${DAILY_GOAL}${doneToday() >= DAILY_GOAL ? " ✓ goal hit" : ""}`;
 
@@ -103,7 +106,11 @@ function record(card, ok, hinted) {
   const old = state.seen[card.q], was = old?.level || 0;
   // Needing a hint keeps the card at its level and brings it back tomorrow.
   const now = !ok ? 0 : hinted ? was : Math.min(was + 1, GAPS.length - 1);
-  state.seen[card.q] = { level: now, due: day(ok && !hinted ? GAPS[now] : 1), at: Date.now(), miss: (old?.miss || 0) + (ok ? 0 : 1) };
+  state.seen[card.q] = { level: now, due: day(ok && !hinted ? GAPS[now] : 1), at: Date.now(), miss: (old?.miss || 0) + (ok ? 0 : 1), got: ok };
+}
+// Extra goes update right or wrong, but leave the review date alone.
+function mark(card, ok) {
+  state.seen[card.q] = { level: 0, due: day(1), miss: 0, ...state.seen[card.q], at: Date.now(), got: ok };
 }
 
 // ---- Screens ----
@@ -117,23 +124,23 @@ function show(id) {
 function home() {
   show("home");
   const alive = state.last === day() || state.last === day(-1);
-  $("stats").textContent = `${goalText()} · Streak: ${alive ? state.streak : 0} days · ${sticking(cards)}/${cards.length} cards sticking`;
+  $("stats").textContent = `${goalText()} · Streak: ${alive ? state.streak : 0} day${alive && state.streak === 1 ? "" : "s"} · ${known(cards)}/${cards.length} right`;
   const n = waiting(cards).length, weak = weakCards().length;
-  $("msg").textContent = n ? `${n} cards due or new, in sets of ${SET_SIZE} with a score at the end.` : "Nothing due. Start again to practise everything.";
+  $("msg").textContent = n ? `${n} cards due or new, in sets of ${SET_SIZE}. Mastered: ${mastered(cards)} (right on three different days).` : "Nothing due. Start again to practise everything.";
   $("weak").textContent = `Weak spots (${weak})`; $("weak").disabled = !weak;
   countdown();
 
   const open = new Set([...$("domains").querySelectorAll("details[open]")].map(d => d.dataset.id));
   $("domains").replaceChildren(...NP_DOMAINS.map(d => {
-    const mine = cards.filter(c => domainOf(c) === d.id), done = sticking(mine);
+    const mine = cards.filter(c => domainOf(c) === d.id), done = known(mine);
     const box = el("details", { open: open.has(d.id) },
       el("summary", {}, el("strong", { textContent: `${d.id}. ${d.name}` }),
-        el("span", { className: "muted", textContent: `${d.weight}% of the exam · ${done}/${mine.length} sticking` }), bar(done / mine.length)),
+        el("span", { className: "muted", textContent: `${d.weight}% of the exam · ${done}/${mine.length} right` }), progress(mine)),
       ...objectives.filter(o => o[0] === d.id).map(o => {
         const own = cards.filter(c => c.obj === o);
         return el("button", { className: "obj", onclick: () => learn(o) },
-          el("span", { textContent: `${o} ${NP_NOTES[o][0]}` }),
-          el("span", { className: "muted", textContent: `${state.read[o] ? "Read · " : ""}${sticking(own)}/${own.length}` }));
+          el("span", { className: "grow" }, `${o} ${NP_NOTES[o][0]}`, progress(own)),
+          el("span", { className: "muted", textContent: `${state.read[o] ? "Read · " : ""}${known(own)}/${own.length} right` }));
       }));
     box.dataset.id = d.id;
     return box;
@@ -143,7 +150,7 @@ function home() {
   $("course").replaceChildren(el("div", { className: "tilegrid" },
     ...(mine.length ? [el("button", { className: "tile", onclick: () => study(() => cards.filter(c => c.obj === COURSE)) },
       el("strong", { textContent: "Study my cards" }),
-      el("span", { className: "muted", textContent: `${due.length ? due.length + " to do" : "Done, tap to practise"} · ${sticking(mine)}/${mine.length} sticking` }))] : []),
+      el("span", { className: "muted", textContent: `${due.length ? due.length + " to do" : "Done, tap to practise"} · ${known(mine)}/${mine.length} right` }))] : []),
     el("button", { className: "tile", onclick: addCards },
       el("strong", { textContent: "Add cards" }), el("span", { className: "muted", textContent: "Paste from Quizlet. Stays private to you." }))));
 
@@ -163,6 +170,14 @@ const bar = part => {
   const i = el("i"); i.style.width = 100 * part + "%";
   return el("div", { className: "bar" }, i);
 };
+
+// Green for right, red for wrong, empty for not tried yet.
+function progress(list) {
+  const right = known(list), tried = list.filter(c => state.seen[c.q]).length, box = bar(right / list.length), wrong = el("i", { className: "no" });
+  wrong.style.width = 100 * (tried - right) / list.length + "%";
+  box.append(wrong);
+  return box;
+}
 
 function countdown() {
   $("examDate").value = state.examDate;
@@ -251,13 +266,14 @@ function choose(card, text, picked) {
     if (b.textContent.slice(3) === card.a) b.classList.add("right");
   }
   if (!lastOk) picked.classList.add("wrong");
+  answered();
   $("why").append(el("div", { className: "hint " + (lastOk ? "good" : "bad"), textContent: card.why }));
   $("nextBtn").hidden = false;
 }
 
 // Pasted cards have no wrong answers to choose from, so you mark yourself.
 function askFlip(card) {
-  const mark = ok => { lastOk = ok; grade(); };
+  const mark = ok => { lastOk = ok; answered(); advance(); };
   $("options").replaceChildren(el("button", { className: "primary", textContent: "Show answer", onclick: () => {
     $("why").append(el("div", { className: "hint answer", textContent: card.a }));
     $("options").replaceChildren(el("button", { textContent: "I knew it", onclick: () => mark(true) }),
@@ -274,7 +290,7 @@ function askTyped(card) {
     el("button", { type: "button", textContent: "Hint (uses a try)", onclick: () => miss("") }));
   let used = 0;
   const end = ok => {
-    lastOk = ok; hinted = used > 0; input.disabled = true; row.remove();
+    lastOk = ok; hinted = used > 0; answered(); input.disabled = true; row.remove();
     $("why").append(el("pre", { textContent: solution(card) }));
     $("nextBtn").hidden = false; $("nextBtn").focus();
   };
@@ -300,16 +316,18 @@ function textBox(props) {
   i.setAttribute("autocapitalize", "off"); i.setAttribute("autocorrect", "off"); i.setAttribute("aria-label", "Your answer");
   return i;
 }
-function grade() {
-  const card = queue.shift();
+// Saved as soon as it's answered, so leaving before Next loses nothing.
+function answered() {
+  const card = queue[0];
   if (lastOk) right++; else missed.push([card, lastPick]);
   if (!retry) {
     countDone();
     if (!practice) record(card, lastOk, hinted);
-    save();
   }
-  next();
+  if (retry || practice) mark(card, lastOk);
+  save();
 }
+function advance() { queue.shift(); next(); }
 
 // The score, then every miss with its answer. Leaving early scores what was answered.
 function results() {
@@ -432,7 +450,7 @@ function finishExam(x) {
     d[1]++;
     if (ok) { d[0]++; right++; } else missed.push([c, i.pick]);
     if (i.pick !== null) countDone();
-    if (!ok) record(c, false); // wrong and blank answers come back tomorrow
+    if (ok) mark(c, true); else record(c, false); // wrong and blank answers come back tomorrow
   }
   state.exams.push({ at: Date.now(), type: x.type, right, total: x.items.length, dom });
   save();
@@ -451,7 +469,7 @@ function finishExam(x) {
 // ---- Buttons ----
 $("daily").onclick = () => study(() => cards);
 $("weak").onclick = () => start(weakCards(), { isPractice: true });
-$("nextBtn").onclick = grade;
+$("nextBtn").onclick = advance;
 $("quit").onclick = () => results();
 $("learnBack").onclick = $("gameQuit").onclick = home;
 $("examDate").onchange = e => { state.examDate = e.target.value; state.examDateAt = Date.now(); save(); countdown(); };
@@ -470,7 +488,7 @@ document.addEventListener("keydown", e => {
   if ($("study").hidden) return;
   if (e.repeat) { if (e.key === "Enter") e.preventDefault(); return; } // holding Enter shouldn't skip answers
   if (!$("nextBtn").hidden) {
-    if (e.key === "Enter" || e.code === "Space") { e.preventDefault(); grade(); }
+    if (e.key === "Enter" || e.code === "Space") { e.preventDefault(); advance(); }
   } else if (!queue[0]?.typed) $("options").children[Number(e.key) - 1]?.click();
 });
 
